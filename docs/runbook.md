@@ -31,6 +31,7 @@ python mlx_hot_service.py
 - `PORT` (default: `8099`)
 - `WARMUP_SECONDS` (default: `0.6`)
 - `INITIAL_PROMPT` (domain hint terms)
+- `MOCK_TRANSCRIBE` (default: `0`; set `1` for CI-style mock transcription)
 
 ## Quick self-check
 

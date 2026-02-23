@@ -11,13 +11,17 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from mlx_whisper import transcribe as mlx_transcribe
+try:
+    from mlx_whisper import transcribe as mlx_transcribe
+except Exception:  # pragma: no cover - optional for local/CI portability
+    mlx_transcribe = None
 
 DEFAULT_MODEL = os.getenv("MLX_WHISPER_MODEL", "mlx-community/whisper-small-mlx")
 HOST = os.getenv("HOST", "127.0.0.1")
 PORT = int(os.getenv("PORT", "8099"))
 WARMUP_SECONDS = float(os.getenv("WARMUP_SECONDS", "0.6"))
 INITIAL_PROMPT = os.getenv("INITIAL_PROMPT", "Terms: subagent, codex, claude, cli, fallback, OpenClaw")
+MOCK_TRANSCRIBE = os.getenv("MOCK_TRANSCRIBE", "0").lower() in {"1", "true", "yes"}
 
 app = FastAPI(title="mlx-whisper-hot-service", version="0.1.0")
 
@@ -37,10 +41,21 @@ class HotWhisperService:
         return language
 
     def _transcribe(self, audio_path: str, language: str | None) -> dict:
+        normalized_language = self._language_arg(language)
+        if MOCK_TRANSCRIBE:
+            return {
+                "text": "",
+                "language": normalized_language or "en",
+                "segments": [],
+            }
+
+        if mlx_transcribe is None:
+            raise RuntimeError("mlx-whisper runtime is unavailable. Install dependencies first.")
+
         return mlx_transcribe(
             audio_path,
             path_or_hf_repo=self.model,
-            language=self._language_arg(language),
+            language=normalized_language,
             word_timestamps=False,
             initial_prompt=INITIAL_PROMPT,
         )
@@ -66,6 +81,10 @@ class HotWhisperService:
         return out
 
     def warmup(self) -> None:
+        if MOCK_TRANSCRIBE:
+            self.warmed = True
+            return
+
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
             warmup_path = Path(f.name)
 

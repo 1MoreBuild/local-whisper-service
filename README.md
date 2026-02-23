@@ -9,6 +9,7 @@ Local always-on speech-to-text (STT) service based on `mlx-whisper`, optimized f
 - `POST /transcribe` defaults to `language=auto`
 - Supported language values: `auto|zh|en`
 - Service title: `mlx-whisper-hot-service`
+- Optional test mode: `MOCK_TRANSCRIBE=1` (for CI/smoke only)
 
 ## Files
 

@@ -25,14 +25,21 @@ jobs:
 
       - name: Start service
         run: |
-          nohup python mlx_hot_service.py >/tmp/local-whisper-service.log 2>&1 &
+          MOCK_TRANSCRIBE=1 nohup python mlx_hot_service.py >/tmp/local-whisper-service.log 2>&1 &
+          ready=0
           for i in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:8099/health >/tmp/health.json; then
+            if curl --connect-timeout 2 --max-time 2 -fsS http://127.0.0.1:8099/health >/tmp/health.json; then
               cat /tmp/health.json
+              ready=1
               break
             fi
             sleep 2
           done
+          if [ "${ready}" -ne 1 ]; then
+            cat /tmp/local-whisper-service.log || true
+            echo "service failed to become healthy"
+            exit 1
+          fi
 
       - name: Create silent sample
         run: |
@@ -47,7 +54,7 @@ jobs:
 
       - name: Call transcribe
         run: |
-          curl -fsS -X POST "http://127.0.0.1:8099/transcribe" \
+          curl --connect-timeout 5 --max-time 30 -fsS -X POST "http://127.0.0.1:8099/transcribe" \
             -F "file=@/tmp/stt_silence.wav" \
             -F "language=auto" > /tmp/transcribe.json
           cat /tmp/transcribe.json
