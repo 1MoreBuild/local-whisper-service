@@ -1,0 +1,60 @@
+name: Smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Start service
+        run: |
+          nohup python mlx_hot_service.py >/tmp/local-whisper-service.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8099/health >/tmp/health.json; then
+              cat /tmp/health.json
+              break
+            fi
+            sleep 2
+          done
+
+      - name: Create silent sample
+        run: |
+          python - <<'PY'
+import wave
+with wave.open('/tmp/stt_silence.wav', 'wb') as wf:
+    wf.setnchannels(1)
+    wf.setsampwidth(2)
+    wf.setframerate(16000)
+    wf.writeframes(b'\x00\x00' * 16000)
+PY
+
+      - name: Call transcribe
+        run: |
+          curl -fsS -X POST "http://127.0.0.1:8099/transcribe" \
+            -F "file=@/tmp/stt_silence.wav" \
+            -F "language=auto" > /tmp/transcribe.json
+          cat /tmp/transcribe.json
+          python - <<'PY'
+import json
+obj = json.load(open('/tmp/transcribe.json'))
+for key in ['text', 'language', 'requested_language', 'elapsed_ms', 'model']:
+    assert key in obj, f"missing key: {key}"
+print('smoke ok')
+PY
