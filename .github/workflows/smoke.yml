@@ -37,13 +37,13 @@ jobs:
       - name: Create silent sample
         run: |
           python - <<'PY'
-import wave
-with wave.open('/tmp/stt_silence.wav', 'wb') as wf:
-    wf.setnchannels(1)
-    wf.setsampwidth(2)
-    wf.setframerate(16000)
-    wf.writeframes(b'\x00\x00' * 16000)
-PY
+          import wave
+          with wave.open('/tmp/stt_silence.wav', 'wb') as wf:
+              wf.setnchannels(1)
+              wf.setsampwidth(2)
+              wf.setframerate(16000)
+              wf.writeframes(b'\x00\x00' * 16000)
+          PY
 
       - name: Call transcribe
         run: |
@@ -52,9 +52,9 @@ PY
             -F "language=auto" > /tmp/transcribe.json
           cat /tmp/transcribe.json
           python - <<'PY'
-import json
-obj = json.load(open('/tmp/transcribe.json'))
-for key in ['text', 'language', 'requested_language', 'elapsed_ms', 'model']:
-    assert key in obj, f"missing key: {key}"
-print('smoke ok')
-PY
+          import json
+          obj = json.load(open('/tmp/transcribe.json'))
+          for key in ['text', 'language', 'requested_language', 'elapsed_ms', 'model']:
+              assert key in obj, f"missing key: {key}"
+          print('smoke ok')
+          PY
